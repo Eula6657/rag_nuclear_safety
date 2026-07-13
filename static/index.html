@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>核与辐射安全 - 智能问答系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f0f2f5; height: 100vh; display: flex; flex-direction: column; }
+
+        /* 顶部导航 */
+        .header { background: linear-gradient(135deg, #1a73e8, #0d47a1); color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+        .header h1 { font-size: 20px; font-weight: 600; }
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+        .header-actions button { background: rgba(255,255,255,.18); color: #fff; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: background .2s; }
+        .header-actions button:hover { background: rgba(255,255,255,.3); }
+
+        /* 主体 */
+        .main { flex: 1; display: flex; overflow: hidden; }
+
+        /* 侧边栏 */
+        .sidebar { width: 220px; background: #fff; border-right: 1px solid #e8e8e8; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+        .sidebar h3 { font-size: 14px; color: #333; margin-bottom: 4px; }
+        .source-list { display: flex; flex-direction: column; gap: 6px; }
+        .source-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #555; transition: background .15s; }
+        .source-item:hover { background: #f0f5ff; }
+        .source-item input[type="radio"] { accent-color: #1a73e8; }
+        .source-item.active { background: #e8f0fe; color: #1a73e8; font-weight: 500; }
+        .sidebar-footer { margin-top: auto; font-size: 12px; color: #999; line-height: 1.6; }
+
+        /* 聊天区域 */
+        .chat-container { flex: 1; display: flex; flex-direction: column; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+
+        /* 欢迎消息 */
+        .welcome { text-align: center; padding: 60px 20px; color: #999; }
+        .welcome h2 { font-size: 22px; color: #333; margin-bottom: 10px; }
+        .welcome p { font-size: 14px; line-height: 1.8; }
+
+        /* 消息气泡 */
+        .message { display: flex; gap: 12px; max-width: 75%; animation: fadeIn .25s ease; }
+        .message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .message .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+        .message.bot .avatar { background: #e8f0fe; color: #1a73e8; }
+        .message.user .avatar { background: #1a73e8; color: #fff; }
+        .message .bubble { padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.7; word-break: break-word; }
+        .message.bot .bubble { background: #fff; color: #333; border: 1px solid #e8e8e8; border-top-left-radius: 4px; }
+        .message.user .bubble { background: #1a73e8; color: #fff; border-top-right-radius: 4px; }
+        .message .bubble p { margin-bottom: 8px; }
+        .message .bubble p:last-child { margin-bottom: 0; }
+
+        /* 加载动画 */
+        .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+        .typing-indicator span { width: 6px; height: 6px; background: #aaa; border-radius: 50%; animation: bounce .6s infinite alternate; }
+        .typing-indicator span:nth-child(2) { animation-delay: .2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: .4s; }
+        @keyframes bounce { to { transform: translateY(-6px); opacity: .4; } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 输入区域 */
+        .input-area { padding: 16px 24px; background: #fff; border-top: 1px solid #e8e8e8; display: flex; gap: 12px; align-items: flex-end; }
+        .input-area textarea { flex: 1; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 14px; font-size: 14px; resize: none; outline: none; font-family: inherit; line-height: 1.5; max-height: 120px; transition: border-color .2s; }
+        .input-area textarea:focus { border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,.12); }
+        .input-area button { background: #1a73e8; color: #fff; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background .2s; white-space: nowrap; height: 40px; }
+        .input-area button:hover { background: #1557b0; }
+        .input-area button:disabled { background: #b0c4de; cursor: not-allowed; }
+
+        /* 消息操作 */
+        .msg-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .msg-actions button { background: none; border: 1px solid #d9d9d9; border-radius: 4px; padding: 2px 8px; font-size: 12px; color: #888; cursor: pointer; transition: all .15s; }
+        .msg-actions button:hover { color: #1a73e8; border-color: #1a73e8; }
+
+        /* 滚动条 */
+        .chat-messages::-webkit-scrollbar { width: 6px; }
+        .chat-messages::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>核与辐射安全 - 智能问答系统</h1>
+        <div class="header-actions">
+            <button onclick="clearHistory()">清空记录</button>
+            <button onclick="newSession()">新会话</button>
+        </div>
+    </div>
+
+    <div class="main">
+        <div class="sidebar">
+            <div>
+                <h3>学科来源</h3>
+                <div class="source-list" id="sourceList">
+                    <label class="source-item active">
+                        <input type="radio" name="source" value="" checked> 全部
+                    </label>
+                </div>
+            </div>
+            <div class="sidebar-footer">
+                客服电话<br>
+                <strong id="phone">13000000000</strong>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <div class="chat-messages" id="chatMessages">
+                <div class="welcome" id="welcome">
+                    <h2>你好，我是核与辐射安全智能助手</h2>
+                    <p>专注于辐射事故应急相关的答疑解惑<br>致力于提供辐射事故应急预案相关的专业解答</p>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <textarea id="queryInput" rows="1" placeholder="请输入你的问题..." onkeydown="handleKey(event)"></textarea>
+                <button id="sendBtn" onclick="sendMessage()">发 送</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sessionId = null;
+        let ws = null;
+        let isStreaming = false;
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', async () => {
+            await createSession();
+            await loadSources();
+        });
+
+        // 创建会话
+        async function createSession() {
+            try {
+                const res = await fetch('/api/create_session', { method: 'POST' });
+                const data = await res.json();
+                sessionId = data.session_id;
+            } catch (e) {
+                console.error('创建会话失败:', e);
+            }
+        }
+
+        // 新会话
+        async function newSession() {
+            await createSession();
+            document.getElementById('chatMessages').innerHTML = `
+                <div class="welcome" id="welcome">
+                    <h2>你好，我是核与辐射智能安全智能助手</h2>
+                    <p>专注于辐射事故应急相关的答疑解惑<br>致力于提供辐射事故应急预案相关的专业解答</p>
+                </div>`;
+        }
+
+        // 加载学科来源
+        async function loadSources() {
+            try {
+                const res = await fetch('/api/sources');
+                const data = await res.json();
+                const list = document.getElementById('sourceList');
+                const sourceNames = { ai: '人工智能', java: 'Java', test: '测试', ops: '运维', bigdata: '大数据' };
+                data.sources.forEach(s => {
+                    const label = document.createElement('label');
+                    label.className = 'source-item';
+                    label.innerHTML = `<input type="radio" name="source" value="${s}"> ${sourceNames[s] || s}`;
+                    label.querySelector('input').addEventListener('change', function () {
+                        document.querySelectorAll('.source-item').forEach(el => el.classList.remove('active'));
+                        label.classList.add('active');
+                    });
+                    list.appendChild(label);
+                });
+            } catch (e) {
+                console.error('加载学科失败:', e);
+            }
+        }
+
+        // 获取选中的学科
+        function getSelectedSource() {
+            const checked = document.querySelector('input[name="source"]:checked');
+            return checked ? (checked.value || null) : null;
+        }
+
+        // 添加消息到界面
+        function addMessage(text, role) {
+            const welcome = document.getElementById('welcome');
+            if (welcome) welcome.remove();
+
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = role === 'user' ? '我' : 'AI';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            if (role === 'bot') {
+                bubble.innerHTML = formatText(text);
+            } else {
+                bubble.textContent = text;
+            }
+
+            div.appendChild(avatar);
+            div.appendChild(bubble);
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return bubble;
+        }
+
+        // 添加加载动画
+        function addTypingIndicator() {
+            const welcome = document.getElementById('welcome');
+            if (welcome) welcome.remove();
+
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'message bot';
+            div.id = 'typingMsg';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = 'AI';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+
+            div.appendChild(avatar);
+            div.appendChild(bubble);
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // 移除加载动画
+        function removeTypingIndicator() {
+            const el = document.getElementById('typingMsg');
+            if (el) el.remove();
+        }
+
+        // 简单文本格式化
+        function formatText(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br>');
+        }
+
+        // 发送消息
+        async function sendMessage() {
+            const input = document.getElementById('queryInput');
+            const query = input.value.trim();
+            if (!query || isStreaming) return;
+
+            input.value = '';
+            autoResize(input);
+            addMessage(query, 'user');
+            addTypingIndicator();
+
+            const sourceFilter = getSelectedSource();
+
+            // 使用 WebSocket 流式获取
+            try {
+                await streamQuery(query, sourceFilter);
+            } catch (e) {
+                console.error('WebSocket 失败，回退到 HTTP:', e);
+                removeTypingIndicator();
+                await httpQuery(query, sourceFilter);
+            }
+        }
+
+        // WebSocket 流式查询
+        function streamQuery(query, sourceFilter) {
+            return new Promise((resolve, reject) => {
+                const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+                ws = new WebSocket(`${protocol}//${location.host}/api/stream`);
+                isStreaming = true;
+                updateSendBtn();
+                let bubble = null;
+                let fullText = '';
+
+                ws.onopen = () => {
+                    ws.send(JSON.stringify({
+                        query: query,
+                        source_filter: sourceFilter,
+                        session_id: sessionId
+                    }));
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    if (data.type === 'start') {
+                        removeTypingIndicator();
+                        bubble = addMessage('', 'bot');
+                    } else if (data.type === 'token') {
+                        fullText += data.token;
+                        if (bubble) {
+                            bubble.innerHTML = formatText(fullText);
+                            document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight;
+                        }
+                    } else if (data.type === 'end') {
+                        isStreaming = false;
+                        updateSendBtn();
+                        resolve();
+                    } else if (data.type === 'error') {
+                        removeTypingIndicator();
+                        addMessage('抱歉，出现错误：' + data.error, 'bot');
+                        isStreaming = false;
+                        updateSendBtn();
+                        resolve();
+                    }
+                };
+
+                ws.onerror = (e) => {
+                    isStreaming = false;
+                    updateSendBtn();
+                    reject(e);
+                };
+
+                ws.onclose = () => {
+                    isStreaming = false;
+                    updateSendBtn();
+                    resolve();
+                };
+            });
+        }
+
+        // HTTP 非流式查询（备用）
+        async function httpQuery(query, sourceFilter) {
+            try {
+                const res = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, source_filter: sourceFilter, session_id: sessionId })
+                });
+                const data = await res.json();
+                removeTypingIndicator();
+                addMessage(data.answer, 'bot');
+            } catch (e) {
+                removeTypingIndicator();
+                addMessage('网络请求失败，请检查服务是否启动。', 'bot');
+            }
+        }
+
+        // 清空历史记录
+        async function clearHistory() {
+            if (!sessionId) return;
+            try {
+                await fetch(`/api/history/${sessionId}`, { method: 'DELETE' });
+                await newSession();
+            } catch (e) {
+                console.error('清空失败:', e);
+            }
+        }
+
+        // 键盘事件
+        function handleKey(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // 自适应输入框高度
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+        }
+        document.getElementById('queryInput').addEventListener('input', function () { autoResize(this); });
+
+        // 更新发送按钮状态
+        function updateSendBtn() {
+            document.getElementById('sendBtn').disabled = isStreaming;
+            document.getElementById('sendBtn').textContent = isStreaming ? '回答中...' : '发 送';
+        }
+    </script>
+</body>
+</html>

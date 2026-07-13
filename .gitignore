@@ -1,0 +1,12 @@
+"venv/
+__pycache__/
+*.pyc
+*.pth
+.env
+model/
+models/
+rag_qa/models/
+data/vector_db/
+logs/
+*.log
+merged_qa.csv" 
